@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ro'zTube</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: #0f0f0f; --bg2: #181818; --text: #f1f1f1; --muted: #aaaaaa;
+    --chip: #272727; --hover: #3a3a3a; --border: #303030; --red: #ff0033; --blue: #3ea6ff;
+  }
+  body.light {
+    --bg: #ffffff; --bg2: #f2f2f2; --text: #0f0f0f; --muted: #606060;
+    --chip: #f2f2f2; --hover: #e5e5e5; --border: #e5e5e5;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Roboto, Arial, Helvetica, sans-serif; background: var(--bg); color: var(--text); padding-bottom: 60px; min-height: 100vh; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  button { cursor: pointer; background: none; border: none; }
+  a { color: inherit; text-decoration: none; }
+
+  /* ---------- Yuqori panel ---------- */
+  header { position: sticky; top: 0; z-index: 20; background: var(--bg); }
+  .top-row { display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 12px 0 16px; }
+  .logo { display: flex; align-items: center; gap: 6px; font-size: 20px; font-weight: bold; letter-spacing: -.5px; cursor: pointer; }
+  .logo .play { color: var(--red); font-size: 22px; }
+  .top-icons { display: flex; align-items: center; gap: 4px; }
+  .top-icons button { font-size: 20px; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  .top-icons button:active { background: var(--hover); }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #ff6b6b, #556cd6); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 14px; cursor: pointer; margin-left: 4px; }
+  .search-row { display: none; padding: 0 12px 8px; }
+  .search-row.open { display: flex; gap: 8px; }
+  .search-row input { flex: 1; padding: 9px 14px; border-radius: 20px; border: 1px solid var(--border); background: var(--bg2); outline: none; }
+  .search-row input:focus { border-color: var(--blue); }
+  .search-row button { padding: 0 14px; border-radius: 20px; background: var(--chip); }
+
+  .chips { display: flex; gap: 10px; overflow-x: auto; padding: 4px 12px 12px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { padding: 7px 12px; border-radius: 8px; background: var(--chip); white-space: nowrap; font-size: 14px; flex-shrink: 0; }
+  .chip.active { background: var(--text); color: var(--bg); font-weight: bold; }
+  .chip:not(.active) { font-weight: 500; }
+
+  /* ---------- Asosiy qism ---------- */
+  main { min-width: 0; }
+  .feed { display: flex; flex-direction: column; gap: 22px; padding-bottom: 8px; }
+  .vcard { cursor: pointer; }
+  .thumb {
+    position: relative; width: 100%; aspect-ratio: 16/9; overflow: hidden;
+    display: flex; align-items: center; justify-content: center; font-size: 64px;
+  }
+  .thumb .dur { position: absolute; bottom: 8px; right: 8px; background: rgba(0,0,0,.85); color: #fff; font-size: 12px; font-weight: 500; padding: 2px 5px; border-radius: 4px; }
+  .thumb .live { position: absolute; bottom: 8px; right: 8px; background: rgba(0,0,0,.7); color: #fff; font-size: 12px; padding: 3px 8px; border-radius: 6px; }
+  .vinfo { display: flex; gap: 12px; padding: 12px 12px 0; align-items: flex-start; }
+  .ch-avatar { width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: bold; font-size: 15px; cursor: pointer; }
+  .vtext { flex: 1; min-width: 0; }
+  .vtitle { font-size: 16px; font-weight: 500; line-height: 1.35; margin-bottom: 4px; }
+  .vmeta { font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .kebab { font-size: 20px; color: var(--text); padding: 0 4px; height: 24px; line-height: 1; }
+  .empty { text-align: center; color: var(--muted); padding: 60px 16px; font-size: 16px; line-height: 1.6; }
+  .section-title { font-size: 20px; font-weight: bold; padding: 14px 16px 6px; }
+  .meta-line { padding: 0 16px 12px; color: var(--muted); font-size: 14px; }
+
+  @media (min-width: 900px) {
+    .feed { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 28px 16px; padding: 16px; }
+    .thumb { border-radius: 12px; }
+    .chips { padding: 4px 16px 12px; }
+  }
+  @media (max-width: 899px) {
+    .thumb { border-radius: 0; }
+  }
+
+  /* ---------- Video sahifasi ---------- */
+  .back-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; margin: 12px 16px; border-radius: 20px; background: var(--chip); font-size: 14px; }
+  .back-btn:active { background: var(--hover); }
+  .watch { max-width: 1200px; margin: 0 auto; }
+  .watch-main { min-width: 0; }
+  .player {
+    width: 100%; aspect-ratio: 16/9; position: relative; overflow: hidden;
+    display: flex; align-items: center; justify-content: center; color: #fff; font-size: 72px;
+  }
+  .player .play-overlay { cursor: pointer; width: 80px; height: 80px; border-radius: 50%; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; font-size: 30px; }
+  .player .controls { position: absolute; bottom: 0; left: 0; right: 0; height: 16px; cursor: pointer; }
+  .player .controls::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,.3); }
+  .player .bar { position: absolute; left: 0; bottom: 0; height: 4px; width: 0; background: var(--red); }
+  .tapzone { position: absolute; top: 0; left: 0; right: 0; z-index: 2; cursor: pointer; }
+  .player.fakefs { position: fixed; inset: 0; z-index: 100; aspect-ratio: auto; border-radius: 0; }
+  .player.fakefs video { height: 100%; object-fit: contain; }
+  .fs-btn { position: absolute; top: 10px; right: 10px; z-index: 3; width: 36px; height: 36px; border-radius: 8px; background: rgba(0,0,0,.6); color: #fff; font-size: 18px; display: flex; align-items: center; justify-content: center; }
+  .skip-row { position: absolute; top: 50%; left: 0; right: 0; transform: translateY(-50%); display: flex; justify-content: space-between; padding: 0 20px; pointer-events: none; }
+  .skip-row button { pointer-events: auto; background: rgba(0,0,0,.5); color: #fff; padding: 10px 14px; border-radius: 20px; font-size: 14px; }
+  .player video { width: 100%; height: 100%; background: #000; display: block; }
+  .player .time { position: absolute; bottom: 12px; left: 12px; font-size: 13px; background: rgba(0,0,0,.6); padding: 3px 8px; border-radius: 4px; color: #fff; }
+  .watch-info { padding: 12px 16px; }
+  .watch-title { font-size: 18px; font-weight: bold; line-height: 1.35; margin-bottom: 12px; }
+  .channel-row { display: flex; align-items: center; gap: 12px; }
+  .channel-row .who { flex: 1; min-width: 0; }
+  .channel-row .name { font-weight: bold; cursor: pointer; font-size: 15px; }
+  .channel-row .subs { font-size: 13px; color: var(--muted); }
+  .sub-btn { padding: 9px 14px; border-radius: 20px; background: var(--text); color: var(--bg); font-weight: bold; font-size: 14px; white-space: nowrap; }
+  .sub-btn.subbed { background: var(--chip); color: var(--text); }
+  .actions { display: flex; gap: 8px; overflow-x: auto; margin-top: 12px; padding-bottom: 4px; scrollbar-width: none; }
+  .actions::-webkit-scrollbar { display: none; }
+  .pill { display: flex; align-items: center; border-radius: 20px; background: var(--chip); overflow: hidden; flex-shrink: 0; }
+  .pill button, .pill-btn { padding: 8px 14px; font-size: 14px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .pill button:active, .pill-btn:active { background: var(--hover); }
+  .pill button.on { color: var(--blue); font-weight: bold; }
+  .pill .sep { width: 1px; height: 22px; background: var(--border); }
+  .pill-btn { border-radius: 20px; background: var(--chip); flex-shrink: 0; }
+  .desc-box { background: var(--chip); border-radius: 12px; padding: 12px; margin-top: 14px; font-size: 14px; white-space: pre-line; line-height: 1.5; }
+  .comments-head { margin: 20px 0 14px; font-size: 16px; font-weight: 500; }
+  .comment-form { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 18px; }
+  .comment-form textarea { flex: 1; border: none; border-bottom: 1px solid var(--border); background: transparent; padding: 6px; resize: none; outline: none; min-height: 36px; }
+  .comment-form textarea:focus { border-bottom-color: var(--text); }
+  .comment-form .submit { padding: 8px 14px; border-radius: 20px; background: var(--blue); color: #000; font-weight: bold; font-size: 14px; }
+  .comment { display: flex; gap: 12px; margin-bottom: 18px; }
+  .comment .body { flex: 1; }
+  .comment .cname { font-size: 13px; font-weight: bold; }
+  .comment .cname span { font-weight: normal; color: var(--muted); margin-left: 4px; }
+  .comment .ctext { font-size: 14px; margin-top: 3px; line-height: 1.45; }
+  .related { padding: 4px 0 20px; border-top: 1px solid var(--border); margin-top: 12px; }
+  .related .rel { display: flex; gap: 10px; padding: 8px 16px; cursor: pointer; }
+  .related .rel .thumb { width: 160px; height: 90px; flex-shrink: 0; font-size: 30px; border-radius: 8px; }
+  .related .rel .thumb .dur { font-size: 11px; }
+  .related .rel .rtext { flex: 1; min-width: 0; }
+  .related .rel .vtitle { font-size: 14px; }
+  .related .rel .vmeta { font-size: 12px; }
+  @media (min-width: 1000px) {
+    .watch { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; padding: 16px 24px; }
+    .player { border-radius: 12px; }
+    .related { border-top: none; margin-top: 0; padding: 0; }
+  }
+
+  /* ---------- Kanal sahifasi ---------- */
+  .banner { height: 140px; }
+  .ch-head { display: flex; align-items: center; gap: 16px; padding: 16px; }
+  .ch-head .big { width: 84px; height: 84px; border-radius: 50%; font-size: 36px; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: bold; flex-shrink: 0; }
+  .ch-head .info { flex: 1; min-width: 0; }
+  .ch-head h1 { font-size: 20px; }
+  .ch-head .meta { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .ch-head .sub-btn { margin-top: 10px; }
+  .tabs { display: flex; gap: 20px; border-bottom: 1px solid var(--border); padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+  .tabs button { padding: 12px 0; color: var(--muted); border-bottom: 2px solid transparent; white-space: nowrap; font-size: 14px; }
+  .tabs button.on { color: var(--text); border-bottom-color: var(--text); font-weight: bold; }
+
+  /* ---------- Shorts ---------- */
+  .shorts-feed { height: calc(100vh - 56px - 60px); overflow-y: auto; scroll-snap-type: y mandatory; max-width: 420px; margin: 0 auto; scrollbar-width: none; }
+  .shorts-feed::-webkit-scrollbar { display: none; }
+  .short { position: relative; width: 100%; height: 100%; scroll-snap-align: start; overflow: hidden; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .short-emoji { font-size: 120px; }
+  .short-info { position: absolute; left: 14px; right: 84px; bottom: 18px; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+  .short-ch { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: bold; }
+  .short-sub { margin-left: 4px; padding: 6px 12px; border-radius: 20px; background: #fff; color: #000; font-weight: bold; font-size: 13px; }
+  .short-sub.subbed { background: rgba(255,255,255,.3); color: #fff; }
+  .short-title { font-size: 15px; line-height: 1.4; }
+  .short-side { position: absolute; right: 10px; bottom: 18px; display: flex; flex-direction: column; gap: 18px; align-items: center; }
+  .short-side button { display: flex; flex-direction: column; align-items: center; font-size: 26px; color: #fff; gap: 2px; }
+  .short-side button span { font-size: 12px; }
+  .short-side button.on { color: #ffd200; }
+
+  /* ---------- Pastki navigatsiya ---------- */
+  .bottomnav {
+    position: fixed; bottom: 0; left: 0; right: 0; height: 60px; z-index: 30;
+    display: flex; align-items: center; justify-content: space-around;
+    background: var(--bg); border-top: 1px solid var(--border);
+  }
+  .bottomnav a, .bottomnav button { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: var(--text); flex: 1; padding-top: 4px; }
+  .bottomnav a span.ic { font-size: 22px; line-height: 1; }
+  .bottomnav a.active { font-weight: bold; }
+  .bottomnav a:not(.active) { opacity: .75; }
+  .bottomnav .plus { font-size: 26px; line-height: 1; }
+  .bottomnav .plus span { border: 1.5px solid var(--text); border-radius: 10px; width: 40px; height: 30px; display: flex; align-items: center; justify-content: center; }
+
+  /* ---------- Modal va xabarlar ---------- */
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: none; align-items: flex-end; justify-content: center; z-index: 50; }
+  .modal-bg.open { display: flex; }
+  .modal { background: var(--bg2); border-radius: 16px 16px 0 0; width: 100%; max-width: 520px; padding: 20px; max-height: 92vh; overflow-y: auto; }
+  @media (min-width: 600px) { .modal-bg { align-items: center; } .modal { border-radius: 16px; } }
+  .modal h2 { margin-bottom: 14px; font-size: 18px; }
+  .modal label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+  .modal input, .modal textarea, .modal select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); outline: none; }
+  .modal textarea { resize: vertical; min-height: 70px; }
+  .modal .drop { border: 2px dashed var(--border); border-radius: 12px; padding: 26px; text-align: center; color: var(--muted); cursor: pointer; line-height: 1.6; }
+  .modal .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+  .modal .row button { padding: 9px 16px; border-radius: 20px; font-weight: bold; }
+  .btn-ghost { background: var(--chip); }
+  .btn-primary { background: var(--blue); color: #000; }
+  .btn-primary:disabled { opacity: .4; cursor: not-allowed; }
+
+  .toast { position: fixed; bottom: 76px; left: 50%; transform: translateX(-50%); background: #f1f1f1; color: #0f0f0f; padding: 11px 16px; border-radius: 8px; font-size: 14px; display: none; z-index: 60; white-space: nowrap; }
+  .toast.show { display: block; }
+  .yt-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .yt-frame { width: 100%; aspect-ratio: 16/9; border: 0; display: block; background: #000; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="top-row">
+    <a class="logo" href="#/"><span class="play">▶</span>Ro'zTube</a>
+    <div class="top-icons">
+      <button id="castBtn" title="Ulash">📺</button>
+      <button id="searchToggle" title="Qidirish">🔍</button>
+      <button id="themeBtn" title="Rejim">🌙</button>
+      <button onclick="notify()" title="Bildirishnomalar">🔔</button>
+      <div class="avatar" onclick="location.hash='#/channel/me'" title="Mening kanalim">S</div>
+    </div>
+  </div>
+  <form class="search-row" id="searchForm">
+    <input type="text" id="searchInput" placeholder="Videolarni qidirish">
+    <button type="submit">🔍</button>
+  </form>
+  <div class="chips" id="chips"></div>
+</header>
+
+<main id="app"></main>
+
+<nav class="bottomnav">
+  <a href="#/" data-nav="/"><span class="ic">🏠</span>Asosiy</a>
+  <a href="#/shorts" data-nav="shorts"><span class="ic">🎬</span>Shorts</a>
+  <!-- video yuklash olib tashlandi -->
+  <a href="#/subs" data-nav="subs"><span class="ic">📺</span>Obunalar</a>
+  <a href="#/library" data-nav="library"><span class="ic">📚</span>Kutubxona</a>
+</nav>
+
+<div class="modal-bg" id="uploadModal">
+  <div class="modal">
+    <h2>Video yuklash</h2>
+    <div class="drop" id="dropZone">📁 Videoni tanlang yoki bu yerga tashlang<br><small id="fileName"></small></div>
+    <input type="file" id="fileInput" accept="video/*" hidden>
+    <label>Sarlavha</label>
+    <input type="text" id="upTitle" placeholder="Video sarlavhasi">
+    <label>Tavsif</label>
+    <textarea id="upDesc" placeholder="Video haqida..."></textarea>
+    <label>Kategoriya</label>
+    <select id="upCat"></select>
+    <div class="row">
+      <button class="btn-ghost" onclick="closeUpload()">Bekor qilish</button>
+      <button class="btn-primary" id="upSubmit" disabled>Yuklash</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------- Ma'lumotlar ---------- */
+const CATEGORIES = ["Asosiy", "Musiqa", "Ta'lim", "Oshxona", "Sport", "O'yinlar", "Texnologiya", "Sayohat", "Kulgu"];
+
+const CHANNELS = {
+  "dasturchi": { name: "Dasturchi Akademiya", subs: 245000, color: "#556cd6", bg: "linear-gradient(135deg,#556cd6,#19b5fe)" },
+  "oshpaz": { name: "Oshpaz Aziz", subs: 1200000, color: "#f7971e", bg: "linear-gradient(135deg,#f7971e,#ffd200)" },
+  "sayohat": { name: "Dunyo bo'ylab", subs: 380000, color: "#11998e", bg: "linear-gradient(135deg,#11998e,#38ef7d)" },
+  "musiqa": { name: "Ovoz Studiyasi", subs: 910000, color: "#c31432", bg: "linear-gradient(135deg,#c31432,#240b36)" },
+  "sport": { name: "Sport Markazi", subs: 560000, color: "#2c3e50", bg: "linear-gradient(135deg,#2c3e50,#4ca1af)" },
+  "kulgu": { name: "Kulgu Kanali", subs: 75000, color: "#ee0979", bg: "linear-gradient(135deg,#ee0979,#ff6a00)" },
+  "me": { name: "Mening kanalim", subs: 0, color: "#556cd6", bg: "linear-gradient(135deg,#556cd6,#19b5fe)" }
+};
+
+const BASE_VIDEOS = [
+  { id: 1, title: "JavaScript 2 soatda noldan boshlab", channel: "dasturchi", cat: "Ta'lim", views: 152000, ago: "3 oy oldin", dur: "2:04:11", emoji: "💻", bg: "linear-gradient(135deg,#667eea,#764ba2)", desc: "JavaScript asoslari: o'zgaruvchilar, funksiyalar, massivlar va obyektlar.\nDasturlashni boshlovchilar uchun." },
+  { id: 2, title: "Oshxonada eng mazali palov retsepti", channel: "oshpaz", cat: "Oshxona", views: 2300000, ago: "1 yil oldin", dur: "12:45", emoji: "🍚", bg: "linear-gradient(135deg,#f7971e,#ffd200)", desc: "Toshkent palovi: go'sht, sabzi, guruch va ziravorlar.\nBosqichma-bosqich tayyorlash." },
+  { id: 3, title: "Samarqand: qadimiy shaharning sirlari", channel: "sayohat", cat: "Sayohat", views: 88000, ago: "2 hafta oldin", dur: "18:30", emoji: "🕌", bg: "linear-gradient(135deg,#11998e,#38ef7d)", desc: "Registon, Bibi-Xonim va Shohi Zinda bo'ylab sayohat." },
+  { id: 4, title: "Yangi qo'shiq — yozuv jarayoni", channel: "musiqa", cat: "Musiqa", views: 540000, ago: "5 kun oldin", dur: "4:12", emoji: "🎵", bg: "linear-gradient(135deg,#c31432,#240b36)", desc: "Studiyada qo'shiq qanday yozilgani haqida to'liq lavha." },
+  { id: 5, title: "Futbol: eng yaxshi 10 ta gol", channel: "sport", cat: "Sport", views: 1100000, ago: "4 oy oldin", dur: "8:20", emoji: "⚽", bg: "linear-gradient(135deg,#2c3e50,#4ca1af)", desc: "Bu oyning eng go'zal gollari to'plami." },
+  { id: 6, title: "Eng yangi telefonlar bo'yicha sharh", channel: "dasturchi", cat: "Texnologiya", views: 67000, ago: "1 hafta oldin", dur: "10:05", emoji: "📱", bg: "linear-gradient(135deg,#00c6ff,#0072ff)", desc: "Telefonlarning kamera, batareya va narxlarini solishtirish." },
+  { id: 7, title: "Kulgili vaziyatlar to'plami #12", channel: "kulgu", cat: "Kulgu", views: 430000, ago: "2 kun oldin", dur: "6:48", emoji: "😂", bg: "linear-gradient(135deg,#ee0979,#ff6a00)", desc: "Eng kulgili videolar bir joyda." },
+  { id: 8, title: "Uy sharoitida o'yin uchun kompyuter yig'ish", channel: "dasturchi", cat: "Texnologiya", views: 23000, ago: "3 kun oldin", dur: "15:22", emoji: "🖥️", bg: "linear-gradient(135deg,#232526,#414345)", desc: "Komponentlar tanlash va yig'ish bosqichlari." },
+  { id: 9, title: "Tez va sog'lom nonushta g'oyalari", channel: "oshpaz", cat: "Oshxona", views: 310000, ago: "2 oy oldin", dur: "7:15", emoji: "🥣", bg: "linear-gradient(135deg,#f5af19,#f12711)", desc: "Besh daqiqada tayyorlanadigan nonushta retseptlari." },
+  { id: 10, title: "Ko'hna Buxoro ko'chalari bo'ylab"
