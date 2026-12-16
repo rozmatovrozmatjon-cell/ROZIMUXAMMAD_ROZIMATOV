@@ -1,0 +1,23 @@
+name = "roztube"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+# Frontend fayli: public/index.html (index.html nusxasini shu papkaga qo'ying)
+# Google akkaunt sozlamalari
+[vars]
+GOOGLE_CLIENT_ID = "BU_YERGA_CLIENT_ID.apps.googleusercontent.com"
+ADMIN_EMAIL = "sizning@gmail.com"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+# Videolar saqlanadigan joy (Cloudflare R2). Avval R2'da "roztube-videos" bucket yarating.
+[[r2_buckets]]
+binding = "VIDEOS"
+bucket_name = "roztube-videos"
+
+# Ro'yxat ma'lumotlari (Cloudflare KV). Avval KV namespace yarating va ID'ni shu yerga yozing.
+[[kv_namespaces]]
+binding = "META"
+id = "BU_YERGA_KV_ID"
